@@ -87,9 +87,7 @@ services:   ##typically all of these are containers for each of the service (a m
     volumes:
       - ./frontend:/app
     command: npm run dev
-
-# =========================
 # Volumes
-# =========================
+
 volumes:
   postgres_data:
