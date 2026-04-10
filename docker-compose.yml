@@ -1,0 +1,95 @@
+version: "3.9"
+
+services:   ##typically all of these are containers for each of the service (a mini server)
+  
+  # PostgreSQL Database , this is a readymade postgre image from docker hub, we are using version 15
+  
+  db:
+    image: postgres:15
+    container_name: Aralu_db
+    restart: always
+    environment:
+      POSTGRES_USER: Aralu_user
+      POSTGRES_PASSWORD: Aralu_pass
+      POSTGRES_DB: Aralu_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  #this is a named volume to persist data across container restarts, without this the data will be deleted after restart
+
+ 
+  # Redis (for caching + chatbot memory)
+ 
+  redis:
+    image: redis:7
+    container_name: Aralu_redis
+    restart: always
+    ports:
+      - "6379:6379"
+
+ 
+  # Node.js Backend API
+  
+  backend-api:
+    build: ./backend-api
+    container_name: Aralu_backend_api
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      DATABASE_URL: postgres://Aralu_user:Aralu_pass@db:5432/Aralu_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: supersecretkey
+      NODE_ENV: development
+    depends_on:
+      - db
+      - redis
+    volumes:  #syncs code with local container, allows live reload without rebuilding the image, this is only for development, in production we would build the image with the code and not use volumes
+      - ./backend-api:/app
+    command: npm run dev
+
+  # =========================
+  # Python AI Service (FastAPI)
+  # =========================
+  backend-ai:
+    build: ./backend-ai
+    container_name: Aralu_backend_ai
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://Aralu_user:Aralu_pass@db:5432/Aralu_db
+      REDIS_URL: redis://redis:6379
+      NODE_API_URL: http://backend-api:5000
+    depends_on:
+      - db
+      - redis
+      - backend-api
+    volumes:
+      - ./backend-ai:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # =========================
+  # React Frontend
+  # =========================
+  frontend:
+    build: ./frontend
+    container_name: Aralu_frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_API_URL: http://localhost:5000
+      VITE_AI_URL: http://localhost:8000
+    depends_on:
+      - backend-api
+      - backend-ai
+    volumes:
+      - ./frontend:/app
+    command: npm run dev
+
+# =========================
+# Volumes
+# =========================
+volumes:
+  postgres_data:
