@@ -16,7 +16,11 @@ services:   ##typically all of these are containers for each of the service (a m
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data  #this is a named volume to persist data across container restarts, without this the data will be deleted after restart
-
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U Aralu_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
  
   # Redis (for caching + chatbot memory)
  
@@ -26,7 +30,13 @@ services:   ##typically all of these are containers for each of the service (a m
     restart: always
     ports:
       - "6379:6379"
-
+    volumes: 
+    - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
  
   # Node.js Backend API
   
@@ -37,20 +47,21 @@ services:   ##typically all of these are containers for each of the service (a m
     ports:
       - "5000:5000"
     environment:
-      DATABASE_URL: postgres://Aralu_user:Aralu_pass@db:5432/Aralu_db
+      DATABASE_URL: postgresql://Aralu_user:Aralu_pass@db:5432/Aralu_db
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: supersecretkey
+      JWT_SECRET: ${JWT_SECRET}
       NODE_ENV: development
-    depends_on:
-      - db
-      - redis
+    depends_on: 
+      db: 
+        condition: service_healthy
+      redis: 
+        condition: service_healthy
     volumes:  #syncs code with local container, allows live reload without rebuilding the image, this is only for development, in production we would build the image with the code and not use volumes
       - ./backend-api:/app
     command: npm run dev
 
-  # =========================
   # Python AI Service (FastAPI)
-  # =========================
+  
   backend-ai:
     build: ./backend-ai
     container_name: Aralu_backend_ai
@@ -69,9 +80,9 @@ services:   ##typically all of these are containers for each of the service (a m
       - ./backend-ai:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
-  # =========================
+
   # React Frontend
-  # =========================
+  
   frontend:
     build: ./frontend
     container_name: Aralu_frontend
@@ -87,7 +98,9 @@ services:   ##typically all of these are containers for each of the service (a m
     volumes:
       - ./frontend:/app
     command: npm run dev
+
 # Volumes
 
 volumes:
-  postgres_data:
+  postgres_data: 
+  redis_data: 
