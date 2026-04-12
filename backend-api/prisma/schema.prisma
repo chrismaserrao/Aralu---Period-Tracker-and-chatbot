@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(uuid())
+  email         String         @unique
+  passwordHash  String
+  name          String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  cycles        Cycle[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Cycle {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startDate    DateTime
+  endDate      DateTime?
+  cycleLength  Int?
+  periodLength Int?
+  notes        String?
+  symptoms     Symptom[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Symptom {
+  id        String      @id @default(uuid())
+  cycleId   String
+  cycle     Cycle       @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  date      DateTime
+  type      SymptomType
+  severity  Int
+  notes     String?
+  createdAt DateTime    @default(now())
+}
+
+enum SymptomType {
+  CRAMPS
+  BLOATING
+  HEADACHE
+  MOOD_SWINGS
+  FATIGUE
+  ACNE
+  BREAST_TENDERNESS
+  SPOTTING
+  NAUSEA
+  BACK_PAIN
+}
